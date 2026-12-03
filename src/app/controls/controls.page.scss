@@ -121,3 +121,31 @@
   margin-top: 16px;
   text-align: center;
 }
+
+/* Slider teploty pod tlačítkem */
+.temperature-control {
+  width: 100%;
+  max-width: 520px;
+  margin-top: 32px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--ion-card-background, var(--ion-color-light));
+  text-align: left;
+
+  ion-item {
+    --padding-start: 0;
+    --inner-padding-end: 0;
+  }
+}
+
+.temp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+
+  ion-select {
+    width: auto;
+    min-width: 68px;
+  }
+}

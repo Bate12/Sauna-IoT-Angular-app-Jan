@@ -3,14 +3,30 @@
  * - id je string UUID (na backendu Guid)
  * - datum je ISO string (JSON.parse ani API nevrací objekty Date)
  */
+export type PowerState = 'on' | 'off';
+export type TempUnit = 'c' | 'f';
+export type HistoryEventType = 'power' | 'temperature' | 'unit';
+
+export interface SaunaHistoryRecord {
+  id: string;
+  timestamp: string;
+  type: HistoryEventType;
+  message: string;
+  power: PowerState;
+  targetTemp: number;
+  tempUnit: TempUnit;
+}
+
 export interface Sauna {
   id: string;
   name: string;
   createdAt: string;
-  /** Je sauna zapnutá? */
-  isOn: boolean;
-  /** Kdy byla sauna zapnuta (ISO string); null, když je vypnutá. Z toho se počítá timer. */
-  turnedOnAt: string | null;
+  power?: PowerState;
+  /** Kdy byla sauna zapnuta (ISO string); null / chybí, když je vypnutá. Z toho se počítá timer. */
+  turnedOnAt?: string | null;
+  tempUnit?: TempUnit;
+  targetTemp?: number;
+  history?: SaunaHistoryRecord[];
 }
 
 /** Data pro vytvoření sauny – zbytek (id, datum, stav) doplní repository. */

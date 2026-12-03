@@ -14,20 +14,20 @@
         <button
           type="button"
           class="power-button"
-          [class.is-on]="sauna.isOn"
-          [attr.aria-pressed]="sauna.isOn"
-          [attr.aria-label]="sauna.isOn ? 'Turn ' + sauna.name + ' off' : 'Turn ' + sauna.name + ' on'"
+          [class.is-on]="isOn()"
+          [attr.aria-pressed]="isOn()"
+          [attr.aria-label]="isOn() ? 'Turn ' + sauna.name + ' off' : 'Turn ' + sauna.name + ' on'"
           [disabled]="busy()"
           (click)="toggle()"
         >
           <ion-icon name="power" aria-hidden="true"></ion-icon>
-          <span class="power-button__state">{{ sauna.isOn ? 'ON' : 'OFF' }}</span>
-          @if (sauna.isOn) {
-            <span class="power-button__timer" role="timer" aria-label="Time on">{{ elapsed() }}</span>
+          <span class="power-button__state">{{ isOn() ? 'ON' : 'OFF' }}</span>
+          @if (elapsed(); as elapsed) {
+            <span class="power-button__timer" role="timer" aria-label="Time on">{{ elapsed }}</span>
           }
         </button>
 
-        <!-- Naplánovat zapnutí -->
+        <!-- Naplánovat zapnutí / vypnutí -->
         <button
           type="button"
           class="schedule-button"
@@ -39,7 +39,7 @@
       </div>
 
       <p class="power-hint">
-        {{ sauna.isOn ? 'Tap to turn the sauna off' : 'Tap to turn the sauna on' }}
+        {{ isOn() ? 'Tap to turn the sauna off' : 'Tap to turn the sauna on' }}
       </p>
 
       @if (error()) {
@@ -47,10 +47,42 @@
           <p>{{ error() }}</p>
         </ion-text>
       }
+
+      <!-- Temperature Slider & Dropdown -->
+      <div class="temperature-control">
+        <div class="temp-header">
+          <ion-label>
+            Temperature: <strong>{{ tempValue() }} {{ tempUnit() === 'c' ? '°C' : '°F' }}</strong>
+          </ion-label>
+          <ion-select
+            interface="popover"
+            aria-label="Temperature unit"
+            [value]="tempUnit()"
+            (ionChange)="onUnitChange($event)"
+          >
+            <ion-select-option value="c">°C</ion-select-option>
+            <ion-select-option value="f">°F</ion-select-option>
+          </ion-select>
+        </div>
+
+        <ion-item lines="none" color="transparent">
+          <ion-range
+            [min]="minTemp()"
+            [max]="maxTemp()"
+            [step]="1"
+            [pin]="true"
+            [value]="tempValue()"
+            (ionChange)="onTempChange($event)"
+          >
+            <ion-label slot="start">{{ minTemp() }}</ion-label>
+            <ion-label slot="end">{{ maxTemp() }}</ion-label>
+          </ion-range>
+        </ion-item>
+      </div>
     </div>
   }
 
-  <!-- Formulář: zapnout saunu za určitou dobu -->
+  <!-- Formulář: zapnout / vypnout saunu za určitou dobu -->
   <ion-modal
     [isOpen]="isTimerOpen()"
     [initialBreakpoint]="0.85"

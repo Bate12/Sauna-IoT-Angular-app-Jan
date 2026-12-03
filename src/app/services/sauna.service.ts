@@ -2,6 +2,8 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { DataStorage } from '../data/data-storage';
 import { Sauna } from '../data/sauna.model';
 import { SaunaRepository } from '../data/sauna.repository';
+import { SaunaCommand, SaunaCommandAction } from '../data/sauna-command.model';
+import { SaunaCommandRepository } from '../data/sauna-command.repository';
 
 /** Vybraná sauna je nastavení zařízení – zůstává lokální i ve verzi s backendem. */
 const SELECTED_KEY = 'selected_sauna_id';
@@ -11,6 +13,7 @@ const DEFAULT_SAUNA_NAME = 'My sauna';
 @Injectable({ providedIn: 'root' })
 export class SaunaService {
   private readonly repo = inject(SaunaRepository);
+  private readonly commandRepo = inject(SaunaCommandRepository);
   private readonly storage = inject(DataStorage);
 
   readonly saunas = signal<Sauna[]>([]);
@@ -73,6 +76,17 @@ export class SaunaService {
     const updated = on ? await this.repo.turnOn(id) : await this.repo.turnOff(id);
     this.saunas.update((list) => list.map((s) => (s.id === id ? updated : s)));
     return updated;
+  }
+
+  /** Naplánuje zapnutí / vypnutí sauny za `delayMinutes` minut. */
+  async scheduleCommand(
+    id: string,
+    action: SaunaCommandAction,
+    delayMinutes: number,
+  ): Promise<SaunaCommand> {
+    if (!(delayMinutes > 0)) throw new Error('The delay must be greater than zero.');
+    const executeAt = new Date(Date.now() + delayMinutes * 60_000).toISOString();
+    return this.commandRepo.create({ saunaId: id, action, executeAt });
   }
 
   /** Je název už použitý? `exceptId` = sauna, kterou právě přejmenováváme. */

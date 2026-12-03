@@ -1,0 +1,57 @@
+<!-- touchstart/mousedown nepouštíme dál, jinak by tažení posouvalo bottom sheet -->
+<div
+  class="dial"
+  role="slider"
+  tabindex="0"
+  aria-label="Delay"
+  aria-valuemin="0"
+  [attr.aria-valuemax]="max()"
+  [attr.aria-valuenow]="value()"
+  [attr.aria-valuetext]="label()"
+  (keydown)="onKeyDown($event)"
+  (touchstart)="$event.stopPropagation()"
+  (mousedown)="$event.stopPropagation()"
+>
+  <svg
+    #svg
+    [attr.viewBox]="'0 0 ' + size + ' ' + size"
+    aria-hidden="true"
+    (pointerdown)="onPointerDown($event)"
+    (pointermove)="onPointerMove($event)"
+    (pointerup)="onPointerUp()"
+    (pointercancel)="onPointerUp()"
+  >
+    <!-- Dráha -->
+    <circle class="dial__track" [attr.cx]="center" [attr.cy]="center" [attr.r]="radius" />
+
+    <!-- Značky po 5 minutách -->
+    @for (tick of ticks; track $index) {
+      <line
+        class="dial__tick"
+        [attr.x1]="tick.x1"
+        [attr.y1]="tick.y1"
+        [attr.x2]="tick.x2"
+        [attr.y2]="tick.y2"
+      />
+    }
+
+    <!-- Vyplněná část aktuální otáčky (začíná nahoře) -->
+    <circle
+      class="dial__progress"
+      [attr.cx]="center"
+      [attr.cy]="center"
+      [attr.r]="radius"
+      [attr.stroke-dasharray]="circumference"
+      [attr.stroke-dashoffset]="dashOffset()"
+      [attr.transform]="'rotate(-90 ' + center + ' ' + center + ')'"
+    />
+
+    <!-- Táhlo -->
+    <circle class="dial__knob" [attr.cx]="knob().x" [attr.cy]="knob().y" r="16" />
+  </svg>
+
+  <div class="dial__label">
+    <span class="dial__value">{{ label() }}</span>
+    <span class="dial__hint">drag around</span>
+  </div>
+</div>

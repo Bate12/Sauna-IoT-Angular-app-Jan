@@ -9,21 +9,34 @@
 <ion-content [fullscreen]="true">
   @if (sauna(); as sauna) {
     <div class="power-wrap">
-      <button
-        type="button"
-        class="power-button"
-        [class.is-on]="sauna.isOn"
-        [attr.aria-pressed]="sauna.isOn"
-        [attr.aria-label]="sauna.isOn ? 'Turn ' + sauna.name + ' off' : 'Turn ' + sauna.name + ' on'"
-        [disabled]="busy()"
-        (click)="toggle()"
-      >
-        <ion-icon name="power" aria-hidden="true"></ion-icon>
-        <span class="power-button__state">{{ sauna.isOn ? 'ON' : 'OFF' }}</span>
-        @if (sauna.isOn) {
-          <span class="power-button__timer" role="timer" aria-label="Time on">{{ elapsed() }}</span>
-        }
-      </button>
+      <!-- On/Off uprostřed, Timer v jeho pravém dolním rohu -->
+      <div class="power-holder">
+        <button
+          type="button"
+          class="power-button"
+          [class.is-on]="sauna.isOn"
+          [attr.aria-pressed]="sauna.isOn"
+          [attr.aria-label]="sauna.isOn ? 'Turn ' + sauna.name + ' off' : 'Turn ' + sauna.name + ' on'"
+          [disabled]="busy()"
+          (click)="toggle()"
+        >
+          <ion-icon name="power" aria-hidden="true"></ion-icon>
+          <span class="power-button__state">{{ sauna.isOn ? 'ON' : 'OFF' }}</span>
+          @if (sauna.isOn) {
+            <span class="power-button__timer" role="timer" aria-label="Time on">{{ elapsed() }}</span>
+          }
+        </button>
+
+        <!-- Naplánovat zapnutí -->
+        <button
+          type="button"
+          class="schedule-button"
+          [attr.aria-label]="'Set a timer for ' + sauna.name"
+          (click)="openTimer()"
+        >
+          <ion-icon name="timer-outline" aria-hidden="true"></ion-icon>
+        </button>
+      </div>
 
       <p class="power-hint">
         {{ sauna.isOn ? 'Tap to turn the sauna off' : 'Tap to turn the sauna on' }}
@@ -36,4 +49,56 @@
       }
     </div>
   }
+
+  <!-- Formulář: zapnout saunu za určitou dobu -->
+  <ion-modal
+    [isOpen]="isTimerOpen()"
+    [initialBreakpoint]="0.85"
+    [breakpoints]="[0, 0.85]"
+    (didDismiss)="closeTimer()"
+  >
+    <ng-template>
+      <ion-header>
+        <ion-toolbar>
+          <ion-buttons slot="start">
+            <ion-button (click)="closeTimer()">Cancel</ion-button>
+          </ion-buttons>
+          <ion-title>Set timer</ion-title>
+        </ion-toolbar>
+      </ion-header>
+
+      <ion-content class="ion-padding">
+        <!-- Co se má stát: zapnout / vypnout (předvybraný je opak aktuálního stavu) -->
+        <ion-radio-group
+          class="action-group"
+          [value]="action()"
+          (ionChange)="action.set($event.detail.value)"
+        >
+          <ion-radio value="turnOn" labelPlacement="end">Turn on</ion-radio>
+          <ion-radio value="turnOff" labelPlacement="end">Turn off</ion-radio>
+        </ion-radio-group>
+
+        <app-time-dial [(value)]="delay"></app-time-dial>
+
+        <p class="timer-preview">
+          @if (delay() > 0) {
+            {{ sauna()?.name }} will {{ action() === 'turnOn' ? 'turn on' : 'turn off' }} at
+            <strong>{{ executeAtLabel() }}</strong>
+          } @else {
+            Drag around the circle to set the time
+          }
+        </p>
+
+        @if (timerError()) {
+          <ion-text color="danger">
+            <p>{{ timerError() }}</p>
+          </ion-text>
+        }
+
+        <ion-button expand="block" class="ion-margin-top" [disabled]="!canSchedule()" (click)="schedule()">
+          {{ scheduling() ? 'Saving…' : 'Set timer' }}
+        </ion-button>
+      </ion-content>
+    </ng-template>
+  </ion-modal>
 </ion-content>

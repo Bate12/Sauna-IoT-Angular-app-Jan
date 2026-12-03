@@ -11,6 +11,8 @@ import {
   IonRadio,
   IonRadioGroup,
   IonRange,
+  IonSegment,
+  IonSegmentButton,
   IonSelect,
   IonSelectOption,
   IonText,
@@ -21,15 +23,35 @@ import {
   ToastController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { power, timerOutline } from 'ionicons/icons';
+import {
+  arrowBack,
+  close,
+  power,
+  repeatOutline,
+  thermometerOutline,
+  timerOutline,
+} from 'ionicons/icons';
 import { PowerState, TempUnit } from '../data/sauna.model';
 import { SaunaCommandAction } from '../data/sauna-command.model';
+import { SaunaSchedule } from '../data/sauna-schedule.model';
 import { SaunaPickerComponent } from '../sauna-picker/sauna-picker.component';
 import { SaunaService } from '../services/sauna.service';
 import { TimeDialComponent } from '../time-dial/time-dial.component';
+import { TimeWheelComponent } from '../time-wheel/time-wheel.component';
 
 const DEFAULT_MIN_C = 20;
 const DEFAULT_MAX_C = 65;
+
+/** Dny v týdnu od pondělí; value odpovídá Date.getDay() (0 = neděle). */
+const WEEK_DAYS = [
+  { value: 1, short: 'Mon', long: 'Monday' },
+  { value: 2, short: 'Tue', long: 'Tuesday' },
+  { value: 3, short: 'Wed', long: 'Wednesday' },
+  { value: 4, short: 'Thu', long: 'Thursday' },
+  { value: 5, short: 'Fri', long: 'Friday' },
+  { value: 6, short: 'Sat', long: 'Saturday' },
+  { value: 0, short: 'Sun', long: 'Sunday' },
+];
 
 @Component({
   selector: 'app-controls',
@@ -47,6 +69,8 @@ const DEFAULT_MAX_C = 65;
     IonRadio,
     IonRadioGroup,
     IonRange,
+    IonSegment,
+    IonSegmentButton,
     IonSelect,
     IonSelectOption,
     IonText,
@@ -54,6 +78,7 @@ const DEFAULT_MAX_C = 65;
     IonToolbar,
     SaunaPickerComponent,
     TimeDialComponent,
+    TimeWheelComponent,
   ],
 })
 export class ControlsPage {
@@ -93,6 +118,13 @@ export class ControlsPage {
     this.tempUnit() === 'c' ? DEFAULT_MAX_C : this.celsiusToFahrenheit(DEFAULT_MAX_C),
   );
 
+  /** Skutečná teplota v aktuální jednotce; null, když ji zatím neznáme. */
+  readonly actualTemp = computed(() => {
+    const celsius = this.sauna()?.currentTemp;
+    if (celsius == null) return null;
+    return this.tempUnit() === 'c' ? Math.round(celsius) : this.celsiusToFahrenheit(celsius);
+  });
+
   readonly tempValue = computed(() => {
     const fallback = this.tempUnit() === 'c' ? 40 : 104;
     return this.clampTemp(this.sauna()?.targetTemp ?? fallback);
@@ -114,8 +146,24 @@ export class ControlsPage {
     this.formatTime(new Date(this.now() + this.delay() * 60_000)),
   );
 
+  // --- Pravidelné zapínání (Weekly) ---
+  /** Režim okna Timer: jednorázově za určitou dobu / pravidelně v týdnu. */
+  readonly timerMode = signal<'once' | 'weekly'>('once');
+  readonly weekDays = WEEK_DAYS;
+  readonly scheduleDays = signal<number[]>([]);
+  /** Čas zapnutí v minutách od půlnoci (nastavuje se otočným kolečkem). */
+  readonly scheduleMinutes = signal(18 * 60);
+  /** Čas zapnutí ve 24h formátu "HH:MM". */
+  readonly scheduleTime = computed(() => {
+    const m = this.scheduleMinutes();
+    return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  });
+  readonly schedules = this.saunaService.selectedSchedules;
+
+  readonly canSaveSchedule = computed(() => this.scheduleDays().length > 0 && !this.scheduling());
+
   constructor() {
-    addIcons({ power, timerOutline });
+    addIcons({ arrowBack, close, power, repeatOutline, thermometerOutline, timerOutline });
     const timer = setInterval(() => this.now.set(Date.now()), 1000);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }
@@ -173,10 +221,66 @@ export class ControlsPage {
   }
 
   openTimer(): void {
+    this.timerMode.set('once');
     this.delay.set(30);
     this.action.set(this.isOn() ? 'turnOff' : 'turnOn');
+    this.scheduleDays.set([]);
+    this.scheduleMinutes.set(18 * 60);
     this.timerError.set(null);
     this.isTimerOpen.set(true);
+  }
+
+  toggleDay(day: number): void {
+    this.scheduleDays.update((days) =>
+      days.includes(day) ? days.filter((d) => d !== day) : [...days, day],
+    );
+  }
+
+  async saveSchedule(): Promise<void> {
+    const sauna = this.sauna();
+    if (!sauna || !this.canSaveSchedule()) return;
+
+    this.scheduling.set(true);
+    this.timerError.set(null);
+    try {
+      const schedule = await this.saunaService.addSchedule(
+        sauna.id,
+        this.scheduleDays(),
+        this.scheduleTime(),
+      );
+      this.closeTimer();
+      const toast = await this.toastCtrl.create({
+        message: `${sauna.name} will turn on ${this.scheduleLabel(schedule)}.`,
+        duration: 3000,
+        position: 'top',
+      });
+      await toast.present();
+    } catch (e) {
+      this.timerError.set(e instanceof Error ? e.message : 'Failed to save the schedule.');
+    } finally {
+      this.scheduling.set(false);
+    }
+  }
+
+  /** Zastaví (smaže) pravidelnou rutinu. */
+  async removeSchedule(schedule: SaunaSchedule): Promise<void> {
+    try {
+      await this.saunaService.removeSchedule(schedule.id);
+    } catch (e) {
+      console.error(e);
+      this.error.set('Failed to stop the routine.');
+    }
+  }
+
+  /** Např. "every Mon, Wed, Fri at 18:00" nebo "every day at 07:30". */
+  scheduleLabel(schedule: Pick<SaunaSchedule, 'days' | 'time'>): string {
+    const days =
+      schedule.days.length === 7
+        ? 'day'
+        : WEEK_DAYS.filter((d) => schedule.days.includes(d.value))
+            .map((d) => d.short)
+            .join(', ');
+    return `every ${days} at ${schedule.time}`;
   }
 
   closeTimer(): void {
@@ -210,8 +314,9 @@ export class ControlsPage {
     }
   }
 
+  /** Čas ve 24h formátu (HH:MM). */
   private formatTime(date: Date): string {
-    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   }
 
   private clampTemp(value: number): number {

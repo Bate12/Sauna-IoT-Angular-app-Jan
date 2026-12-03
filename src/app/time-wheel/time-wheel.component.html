@@ -1,0 +1,23 @@
+<ion-picker class="time-wheel">
+  <ion-picker-column
+    aria-label="Hours"
+    [value]="hourIndex()"
+    (ionChange)="onHourChange($event.detail.value)"
+  >
+    @for (option of hourOptions; track option.value) {
+      <ion-picker-column-option [value]="option.value">{{ option.label }}</ion-picker-column-option>
+    }
+  </ion-picker-column>
+
+  <div class="time-wheel__separator" aria-hidden="true">:</div>
+
+  <ion-picker-column
+    aria-label="Minutes"
+    [value]="minuteIndex()"
+    (ionChange)="onMinuteChange($event.detail.value)"
+  >
+    @for (option of minuteOptions; track option.value) {
+      <ion-picker-column-option [value]="option.value">{{ option.label }}</ion-picker-column-option>
+    }
+  </ion-picker-column>
+</ion-picker>

@@ -16,6 +16,8 @@ import { SaunaRepository } from './app/data/sauna.repository';
 import { LocalSaunaRepository } from './app/data/local-sauna.repository';
 import { SaunaCommandRepository } from './app/data/sauna-command.repository';
 import { LocalSaunaCommandRepository } from './app/data/local-sauna-command.repository';
+import { SaunaScheduleRepository } from './app/data/sauna-schedule.repository';
+import { LocalSaunaScheduleRepository } from './app/data/local-sauna-schedule.repository';
 
 bootstrapApplication(AppComponent, {
   providers: [
@@ -27,5 +29,6 @@ bootstrapApplication(AppComponent, {
     { provide: DataStorage, useClass: PreferencesDataStorage },
     { provide: SaunaRepository, useClass: LocalSaunaRepository }, // v2: HttpSaunaRepository
     { provide: SaunaCommandRepository, useClass: LocalSaunaCommandRepository }, // v2: HttpSaunaCommandRepository
+    { provide: SaunaScheduleRepository, useClass: LocalSaunaScheduleRepository }, // v2: HttpSaunaScheduleRepository
   ],
 });

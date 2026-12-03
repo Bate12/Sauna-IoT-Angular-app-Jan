@@ -26,6 +26,8 @@ export interface Sauna {
   turnedOnAt?: string | null;
   tempUnit?: TempUnit;
   targetTemp?: number;
+  /** Skutečná teplota v sauně ve °C (z čidla / backendu); chybí, dokud ji nikdo nenahlásí. */
+  currentTemp?: number;
   history?: SaunaHistoryRecord[];
 }
 

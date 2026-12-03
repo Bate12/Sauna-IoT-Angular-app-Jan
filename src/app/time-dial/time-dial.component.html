@@ -1,4 +1,3 @@
-<!-- touchstart/mousedown nepouštíme dál, jinak by tažení posouvalo bottom sheet -->
 <div
   class="dial"
   role="slider"
@@ -9,8 +8,6 @@
   [attr.aria-valuenow]="value()"
   [attr.aria-valuetext]="label()"
   (keydown)="onKeyDown($event)"
-  (touchstart)="$event.stopPropagation()"
-  (mousedown)="$event.stopPropagation()"
 >
   <svg
     #svg

@@ -42,17 +42,46 @@
         {{ isOn() ? 'Tap to turn the sauna off' : 'Tap to turn the sauna on' }}
       </p>
 
+      <!-- Nastavené pravidelné rutiny – ✕ rutinu zastaví -->
+      @if (schedules().length > 0) {
+        <ul class="routines" aria-label="Weekly routines">
+          @for (schedule of schedules(); track schedule.id) {
+            <li class="routine">
+              <ion-icon name="repeat-outline" aria-hidden="true"></ion-icon>
+              <span>{{ scheduleLabel(schedule) }}</span>
+              <button
+                type="button"
+                class="routine__stop"
+                [attr.aria-label]="'Stop routine ' + scheduleLabel(schedule)"
+                (click)="removeSchedule(schedule)"
+              >
+                <ion-icon name="close" aria-hidden="true"></ion-icon>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+
       @if (error()) {
         <ion-text color="danger">
           <p>{{ error() }}</p>
         </ion-text>
       }
 
-      <!-- Temperature Slider & Dropdown -->
+      <!-- Skutečná teplota sauny (z čidla) -->
+      <div class="actual-temp" role="status" aria-live="polite">
+        <ion-icon name="thermometer-outline" aria-hidden="true"></ion-icon>
+        <span class="actual-temp__label">Actual temperature</span>
+        <strong class="actual-temp__value">
+          {{ actualTemp() ?? '--' }} {{ tempUnit() === 'c' ? '°C' : '°F' }}
+        </strong>
+      </div>
+
+      <!-- Target temperature: slider & jednotka -->
       <div class="temperature-control">
         <div class="temp-header">
           <ion-label>
-            Temperature: <strong>{{ tempValue() }} {{ tempUnit() === 'c' ? '°C' : '°F' }}</strong>
+            Target temperature: <strong>{{ tempValue() }} {{ tempUnit() === 'c' ? '°C' : '°F' }}</strong>
           </ion-label>
           <ion-select
             interface="popover"
@@ -79,47 +108,90 @@
           </ion-range>
         </ion-item>
       </div>
+
     </div>
   }
 
   <!-- Formulář: zapnout / vypnout saunu za určitou dobu -->
-  <ion-modal
-    [isOpen]="isTimerOpen()"
-    [initialBreakpoint]="0.85"
-    [breakpoints]="[0, 0.85]"
-    (didDismiss)="closeTimer()"
-  >
+  <!-- Běžný (ne sheet) modal: tažení po kolečkách nesmí posouvat celé okno -->
+  <ion-modal [isOpen]="isTimerOpen()" (didDismiss)="closeTimer()">
     <ng-template>
       <ion-header>
         <ion-toolbar>
           <ion-buttons slot="start">
-            <ion-button (click)="closeTimer()">Cancel</ion-button>
+            <ion-button aria-label="Back" (click)="closeTimer()">
+              <ion-icon slot="icon-only" name="arrow-back"></ion-icon>
+            </ion-button>
           </ion-buttons>
           <ion-title>Set timer</ion-title>
         </ion-toolbar>
       </ion-header>
 
       <ion-content class="ion-padding">
-        <!-- Co se má stát: zapnout / vypnout (předvybraný je opak aktuálního stavu) -->
-        <ion-radio-group
-          class="action-group"
-          [value]="action()"
-          (ionChange)="action.set($event.detail.value)"
+        <!-- Jednorázově za určitou dobu / pravidelně v týdnu -->
+        <ion-segment
+          class="mode-segment"
+          [value]="timerMode()"
+          (ionChange)="timerMode.set($any($event.detail.value)); timerError.set(null)"
         >
-          <ion-radio value="turnOn" labelPlacement="end">Turn on</ion-radio>
-          <ion-radio value="turnOff" labelPlacement="end">Turn off</ion-radio>
-        </ion-radio-group>
+          <ion-segment-button value="once">
+            <ion-label>Once</ion-label>
+          </ion-segment-button>
+          <ion-segment-button value="weekly">
+            <ion-label>Weekly</ion-label>
+          </ion-segment-button>
+        </ion-segment>
 
-        <app-time-dial [(value)]="delay"></app-time-dial>
+        @if (timerMode() === 'once') {
+          <!-- Co se má stát: zapnout / vypnout (předvybraný je opak aktuálního stavu) -->
+          <ion-radio-group
+            class="action-group"
+            [value]="action()"
+            (ionChange)="action.set($event.detail.value)"
+          >
+            <ion-radio value="turnOn" labelPlacement="end">Turn on</ion-radio>
+            <ion-radio value="turnOff" labelPlacement="end">Turn off</ion-radio>
+          </ion-radio-group>
 
-        <p class="timer-preview">
-          @if (delay() > 0) {
-            {{ sauna()?.name }} will {{ action() === 'turnOn' ? 'turn on' : 'turn off' }} at
-            <strong>{{ executeAtLabel() }}</strong>
-          } @else {
-            Drag around the circle to set the time
-          }
-        </p>
+          <app-time-dial [(value)]="delay"></app-time-dial>
+
+          <p class="timer-preview">
+            @if (delay() > 0) {
+              {{ sauna()?.name }} will {{ action() === 'turnOn' ? 'turn on' : 'turn off' }} at
+              <strong>{{ executeAtLabel() }}</strong>
+            } @else {
+              Drag around the circle to set the time
+            }
+          </p>
+        } @else {
+          <!-- Dny v týdnu -->
+          <div class="day-picker" role="group" aria-label="Days of the week">
+            @for (day of weekDays; track day.value) {
+              <button
+                type="button"
+                class="day-chip"
+                [class.is-selected]="scheduleDays().includes(day.value)"
+                [attr.aria-pressed]="scheduleDays().includes(day.value)"
+                [attr.aria-label]="day.long"
+                (click)="toggleDay(day.value)"
+              >
+                {{ day.short }}
+              </button>
+            }
+          </div>
+
+          <!-- Čas zapnutí (24h) – scrollovací kolečka hodin a minut, začíná na 18:00 -->
+          <app-time-wheel [(value)]="scheduleMinutes"></app-time-wheel>
+
+          <p class="timer-preview">
+            @if (scheduleDays().length > 0) {
+              {{ sauna()?.name }} will turn on
+              <strong>{{ scheduleLabel({ days: scheduleDays(), time: scheduleTime() }) }}</strong>
+            } @else {
+              Select the days when the sauna should turn on
+            }
+          </p>
+        }
 
         @if (timerError()) {
           <ion-text color="danger">
@@ -127,9 +199,20 @@
           </ion-text>
         }
 
-        <ion-button expand="block" class="ion-margin-top" [disabled]="!canSchedule()" (click)="schedule()">
-          {{ scheduling() ? 'Saving…' : 'Set timer' }}
-        </ion-button>
+        @if (timerMode() === 'once') {
+          <ion-button expand="block" class="ion-margin-top" [disabled]="!canSchedule()" (click)="schedule()">
+            {{ scheduling() ? 'Saving…' : 'Set timer' }}
+          </ion-button>
+        } @else {
+          <ion-button
+            expand="block"
+            class="ion-margin-top"
+            [disabled]="!canSaveSchedule()"
+            (click)="saveSchedule()"
+          >
+            {{ scheduling() ? 'Saving…' : 'Save schedule' }}
+          </ion-button>
+        }
       </ion-content>
     </ng-template>
   </ion-modal>

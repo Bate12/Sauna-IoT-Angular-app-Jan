@@ -7,6 +7,8 @@ import { SaunaRepository } from '../data/sauna.repository';
 import { LocalSaunaRepository } from '../data/local-sauna.repository';
 import { SaunaCommandRepository } from '../data/sauna-command.repository';
 import { LocalSaunaCommandRepository } from '../data/local-sauna-command.repository';
+import { SaunaScheduleRepository } from '../data/sauna-schedule.repository';
+import { LocalSaunaScheduleRepository } from '../data/local-sauna-schedule.repository';
 
 describe('ControlsPage', () => {
   let component: ControlsPage;
@@ -18,6 +20,7 @@ describe('ControlsPage', () => {
         { provide: DataStorage, useClass: PreferencesDataStorage },
         { provide: SaunaRepository, useClass: LocalSaunaRepository },
         { provide: SaunaCommandRepository, useClass: LocalSaunaCommandRepository },
+        { provide: SaunaScheduleRepository, useClass: LocalSaunaScheduleRepository },
       ],
     });
     fixture = TestBed.createComponent(ControlsPage);

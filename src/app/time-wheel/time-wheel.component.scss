@@ -1,0 +1,19 @@
+:host {
+  display: block;
+  max-width: 280px;
+  margin: 0 auto;
+}
+
+.time-wheel {
+  font-size: 28px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.time-wheel__separator {
+  display: flex;
+  align-items: center;
+  padding: 0 4px;
+  font-size: 28px;
+  font-weight: 700;
+}

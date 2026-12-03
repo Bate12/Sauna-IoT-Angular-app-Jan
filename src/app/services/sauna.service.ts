@@ -4,7 +4,8 @@ import { Sauna, SaunaHistoryRecord } from '../data/sauna.model';
 import { SaunaRepository } from '../data/sauna.repository';
 import { SaunaCommand, SaunaCommandAction } from '../data/sauna-command.model';
 import { SaunaCommandRepository } from '../data/sauna-command.repository';
-
+import { SaunaSchedule } from '../data/sauna-schedule.model';
+import { SaunaScheduleRepository } from '../data/sauna-schedule.repository';
 
 /** Vybraná sauna je nastavení zařízení – zůstává lokální i ve verzi s backendem. */
 const SELECTED_KEY = 'selected_sauna_id';
@@ -15,6 +16,7 @@ const DEFAULT_SAUNA_NAME = 'My sauna';
 export class SaunaService {
   private readonly repo = inject(SaunaRepository);
   private readonly commandRepo = inject(SaunaCommandRepository);
+  private readonly scheduleRepo = inject(SaunaScheduleRepository);
   private readonly storage = inject(DataStorage);
 
   readonly saunas = signal<Sauna[]>([]);
@@ -22,6 +24,12 @@ export class SaunaService {
   readonly selected = computed(() => this.saunas().find((s) => s.id === this.selectedId()));
   /** Vždy musí existovat alespoň jedna sauna. */
   readonly canDelete = computed(() => this.saunas().length > 1);
+
+  /** Pravidelná zapnutí všech saun; UI používá jen ta pro vybranou saunu. */
+  private readonly schedules = signal<SaunaSchedule[]>([]);
+  readonly selectedSchedules = computed(() =>
+    this.schedules().filter((s) => s.saunaId === this.selectedId()),
+  );
 
   constructor() {
     this.load().catch((e) => console.error('Failed to load saunas.', e));
@@ -33,6 +41,7 @@ export class SaunaService {
       saunas = [await this.repo.create({ name: DEFAULT_SAUNA_NAME })];
     }
     this.saunas.set(saunas);
+    this.schedules.set(await this.scheduleRepo.getAll());
 
     const savedId = await this.storage.get<string>(SELECTED_KEY);
     this.selectedId.set(saunas.some((s) => s.id === savedId) ? savedId : saunas[0].id);
@@ -167,6 +176,25 @@ export class SaunaService {
     if (!(delayMinutes > 0)) throw new Error('The delay must be greater than zero.');
     const executeAt = new Date(Date.now() + delayMinutes * 60_000).toISOString();
     return this.commandRepo.create({ saunaId: id, action, executeAt });
+  }
+
+  /** Přidá pravidelné zapnutí sauny ve vybrané dny v daný čas ("HH:MM"). */
+  async addSchedule(id: string, days: number[], time: string): Promise<SaunaSchedule> {
+    if (days.length === 0) throw new Error('Select at least one day.');
+    if (!/^\d{2}:\d{2}$/.test(time)) throw new Error('Select a time.');
+
+    const schedule = await this.scheduleRepo.create({
+      saunaId: id,
+      days: [...new Set(days)].sort(),
+      time,
+    });
+    this.schedules.update((list) => [...list, schedule]);
+    return schedule;
+  }
+
+  async removeSchedule(scheduleId: string): Promise<void> {
+    await this.scheduleRepo.delete(scheduleId);
+    this.schedules.update((list) => list.filter((s) => s.id !== scheduleId));
   }
 
   /** Je název už použitý? `exceptId` = sauna, kterou právě přejmenováváme. */

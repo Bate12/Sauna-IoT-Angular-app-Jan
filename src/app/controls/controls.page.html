@@ -69,10 +69,10 @@
       }
 
       <!-- Skutečná teplota sauny (z čidla) -->
-      <div class="actual-temp" role="status" aria-live="polite">
+      <div class="info-row actual-temp" role="status" aria-live="polite">
         <ion-icon name="thermometer-outline" aria-hidden="true"></ion-icon>
-        <span class="actual-temp__label">Actual temperature</span>
-        <strong class="actual-temp__value">
+        <span>Actual temperature</span>
+        <strong class="info-row__value">
           {{ actualTemp() ?? '--' }} {{ tempUnit() === 'c' ? '°C' : '°F' }}
         </strong>
       </div>
@@ -109,8 +109,68 @@
         </ion-item>
       </div>
 
+      <!-- Auto turn off: sauna se sama vypne X minut po zapnutí -->
+      <button
+        type="button"
+        class="info-row auto-off"
+        aria-haspopup="dialog"
+        (click)="openAutoOff()"
+      >
+        <ion-icon name="moon-outline" aria-hidden="true"></ion-icon>
+        <span>
+          Auto turn off after
+          @if (autoOffAtLabel(); as offAt) {
+            <small>turns off at {{ offAt }}</small>
+          }
+        </span>
+        <strong class="info-row__value">{{ autoOffLabel() }}</strong>
+      </button>
     </div>
   }
+
+  <!-- Nastavení auto turn off -->
+  <ion-modal [isOpen]="isAutoOffOpen()" (didDismiss)="closeAutoOff()">
+    <ng-template>
+      <ion-header>
+        <ion-toolbar>
+          <ion-buttons slot="start">
+            <ion-button aria-label="Back" (click)="closeAutoOff()">
+              <ion-icon slot="icon-only" name="arrow-back"></ion-icon>
+            </ion-button>
+          </ion-buttons>
+          <ion-title>Auto turn off</ion-title>
+        </ion-toolbar>
+      </ion-header>
+
+      <ion-content class="ion-padding">
+        <app-time-dial [(value)]="autoOffDraft"></app-time-dial>
+
+        <p class="timer-preview">
+          @if (autoOffDraft() > 0) {
+            {{ sauna()?.name }} will turn off <strong>{{ formatDuration(autoOffDraft()) }}</strong>
+            after it is turned on
+          } @else {
+            Drag around the circle to set the time
+          }
+        </p>
+
+        <ion-button
+          expand="block"
+          class="ion-margin-top"
+          [disabled]="autoOffDraft() <= 0"
+          (click)="saveAutoOff(autoOffDraft())"
+        >
+          Save
+        </ion-button>
+
+        @if (sauna()?.autoOffMinutes) {
+          <ion-button expand="block" fill="outline" color="medium" (click)="saveAutoOff(null)">
+            Never turn off automatically
+          </ion-button>
+        }
+      </ion-content>
+    </ng-template>
+  </ion-modal>
 
   <!-- Formulář: zapnout / vypnout saunu za určitou dobu -->
   <!-- Běžný (ne sheet) modal: tažení po kolečkách nesmí posouvat celé okno -->

@@ -31,8 +31,51 @@ export class SaunaService {
     this.schedules().filter((s) => s.saunaId === this.selectedId()),
   );
 
+  /** Sauny, které se právě automaticky vypínají (ať se nevypínají dvakrát). */
+  private readonly autoOffInProgress = new Set<string>();
+
   constructor() {
     this.load().catch((e) => console.error('Failed to load saunas.', e));
+    // Každé 2 s: načte aktuální teploty z repository (v1 simulace, v2 backend/čidlo)
+    // a hlídá auto turn off. Po spuštění aplikace se hned vypnou i sauny,
+    // kterým čas vypršel mezitím.
+    setInterval(() => {
+      this.refreshTemperatures()
+        .catch((e) => console.error('Failed to refresh temperatures.', e))
+        .finally(() => this.checkAutoOff());
+    }, 2000);
+  }
+
+  /** Převezme z repository jen currentTemp – ostatní stav spravuje aplikace sama. */
+  private async refreshTemperatures(): Promise<void> {
+    if (this.saunas().length === 0) return;
+    const temps = new Map((await this.repo.getAll()).map((s) => [s.id, s.currentTemp]));
+    this.saunas.update((list) =>
+      list.map((s) =>
+        temps.has(s.id) && temps.get(s.id) !== s.currentTemp
+          ? { ...s, currentTemp: temps.get(s.id) }
+          : s,
+      ),
+    );
+  }
+
+  /** Kdy se sauna sama vypne (ms od epochy); null, když se automaticky nevypíná. */
+  autoOffAt(sauna: Sauna): number | null {
+    if (sauna.power !== 'on' || !sauna.turnedOnAt || !sauna.autoOffMinutes) return null;
+    return Date.parse(sauna.turnedOnAt) + sauna.autoOffMinutes * 60_000;
+  }
+
+  private checkAutoOff(): void {
+    const now = Date.now();
+    for (const sauna of this.saunas()) {
+      const offAt = this.autoOffAt(sauna);
+      if (offAt === null || offAt > now || this.autoOffInProgress.has(sauna.id)) continue;
+
+      this.autoOffInProgress.add(sauna.id);
+      this.updateControls(sauna.id, { power: 'off' })
+        .catch((e) => console.error('Auto turn off failed.', e))
+        .finally(() => this.autoOffInProgress.delete(sauna.id));
+    }
   }
 
   private async load(): Promise<void> {
@@ -64,7 +107,7 @@ export class SaunaService {
   /** Aktualizuje stav ovládání sauny a zapíše změnu do její historie přes SaunaRepository. */
   async updateControls(
     id: string,
-    changes: Partial<Pick<Sauna, 'power' | 'tempUnit' | 'targetTemp'>>,
+    changes: Partial<Pick<Sauna, 'power' | 'tempUnit' | 'targetTemp' | 'autoOffMinutes'>>,
   ): Promise<Sauna> {
     const sauna = this.saunas().find((s) => s.id === id);
     if (!sauna) throw new Error('Sauna not found.');

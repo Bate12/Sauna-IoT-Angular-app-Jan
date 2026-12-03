@@ -127,7 +127,8 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-function formatDuration(totalMinutes: number): string {
+/** Doba v minutách jako text, např. „45 min“, „2 h“, „1 h 30 min“. */
+export function formatDuration(totalMinutes: number): string {
   const h = Math.floor(totalMinutes / 60);
   const m = totalMinutes % 60;
   if (h === 0) return `${m} min`;

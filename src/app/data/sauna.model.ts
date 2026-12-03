@@ -26,6 +26,8 @@ export interface Sauna {
   turnedOnAt?: string | null;
   tempUnit?: TempUnit;
   targetTemp?: number;
+  /** Po kolika minutách od zapnutí se sauna sama vypne; null / chybí = nevypíná se. */
+  autoOffMinutes?: number | null;
   /** Skutečná teplota v sauně ve °C (z čidla / backendu); chybí, dokud ji nikdo nenahlásí. */
   currentTemp?: number;
   history?: SaunaHistoryRecord[];

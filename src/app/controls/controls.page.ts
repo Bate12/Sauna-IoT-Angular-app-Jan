@@ -26,6 +26,7 @@ import { addIcons } from 'ionicons';
 import {
   arrowBack,
   close,
+  moonOutline,
   power,
   repeatOutline,
   thermometerOutline,
@@ -36,7 +37,7 @@ import { SaunaCommandAction } from '../data/sauna-command.model';
 import { SaunaSchedule } from '../data/sauna-schedule.model';
 import { SaunaPickerComponent } from '../sauna-picker/sauna-picker.component';
 import { SaunaService } from '../services/sauna.service';
-import { TimeDialComponent } from '../time-dial/time-dial.component';
+import { TimeDialComponent, formatDuration } from '../time-dial/time-dial.component';
 import { TimeWheelComponent } from '../time-wheel/time-wheel.component';
 
 const DEFAULT_MIN_C = 20;
@@ -107,6 +108,24 @@ export class ControlsPage {
     return [h, m, s].map((n) => String(n).padStart(2, '0')).join(':');
   });
 
+  // --- Auto turn off (sauna se sama vypne X minut po zapnutí) ---
+  readonly formatDuration = formatDuration;
+  readonly isAutoOffOpen = signal(false);
+  /** Hodnota na kolečku, než ji uživatel uloží. */
+  readonly autoOffDraft = signal(60);
+
+  readonly autoOffLabel = computed(() => {
+    const minutes = this.sauna()?.autoOffMinutes;
+    return minutes ? formatDuration(minutes) : 'Never';
+  });
+
+  /** Kdy se právě zapnutá sauna vypne (HH:MM); null, když se nevypne. */
+  readonly autoOffAtLabel = computed(() => {
+    const sauna = this.sauna();
+    const offAt = sauna ? this.saunaService.autoOffAt(sauna) : null;
+    return offAt === null ? null : this.formatTime(new Date(offAt));
+  });
+
   // --- Teplota (slider + jednotka) ---
   readonly tempUnit = computed<TempUnit>(() => this.sauna()?.tempUnit ?? 'c');
 
@@ -163,7 +182,15 @@ export class ControlsPage {
   readonly canSaveSchedule = computed(() => this.scheduleDays().length > 0 && !this.scheduling());
 
   constructor() {
-    addIcons({ arrowBack, close, power, repeatOutline, thermometerOutline, timerOutline });
+    addIcons({
+      arrowBack,
+      close,
+      moonOutline,
+      power,
+      repeatOutline,
+      thermometerOutline,
+      timerOutline,
+    });
     const timer = setInterval(() => this.now.set(Date.now()), 1000);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }
@@ -184,6 +211,29 @@ export class ControlsPage {
       this.error.set(wasOn ? 'Failed to turn the sauna off.' : 'Failed to turn the sauna on.');
     } finally {
       this.busy.set(false);
+    }
+  }
+
+  openAutoOff(): void {
+    this.autoOffDraft.set(this.sauna()?.autoOffMinutes ?? 60);
+    this.isAutoOffOpen.set(true);
+  }
+
+  closeAutoOff(): void {
+    this.isAutoOffOpen.set(false);
+  }
+
+  /** Uloží dobu auto vypnutí; null = sauna se sama nevypíná. */
+  async saveAutoOff(minutes: number | null): Promise<void> {
+    const sauna = this.sauna();
+    if (!sauna) return;
+    try {
+      await this.saunaService.updateControls(sauna.id, { autoOffMinutes: minutes });
+      this.closeAutoOff();
+    } catch (e) {
+      console.error(e);
+      this.error.set('Failed to save auto turn off.');
+      this.closeAutoOff();
     }
   }
 

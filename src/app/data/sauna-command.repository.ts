@@ -6,5 +6,7 @@ import { NewSaunaCommand, SaunaCommand } from './sauna-command.model';
  *  - verze 2: HttpSaunaCommandRepository (backend, např. POST /saunas/{id}/commands)
  */
 export abstract class SaunaCommandRepository {
+  abstract getAll(): Promise<SaunaCommand[]>;
   abstract create(data: NewSaunaCommand): Promise<SaunaCommand>;
+  abstract delete(id: string): Promise<void>;
 }

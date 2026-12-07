@@ -31,24 +31,35 @@ export class SaunaService {
     this.schedules().filter((s) => s.saunaId === this.selectedId()),
   );
 
-  /** Sauny, které se právě automaticky vypínají (ať se nevypínají dvakrát). */
-  private readonly autoOffInProgress = new Set<string>();
+  /** Běží právě tick? (ať se akce nespouštějí dvakrát přes sebe) */
+  private ticking = false;
+  /** Rutiny už spuštěné v danou minutu ("id@YYYY-MM-DD HH:MM"), ať se nespustí znovu. */
+  private readonly firedSchedules = new Set<string>();
 
   constructor() {
     this.load().catch((e) => console.error('Failed to load saunas.', e));
     // Každé 2 s: načte aktuální teploty z repository (v1 simulace, v2 backend/čidlo)
-    // a hlídá auto turn off. Po spuštění aplikace se hned vypnou i sauny,
-    // kterým čas vypršel mezitím.
-    setInterval(() => {
-      this.refreshTemperatures()
-        .catch((e) => console.error('Failed to refresh temperatures.', e))
-        .finally(() => this.checkAutoOff());
-    }, 2000);
+    // a provede vše naplánované – auto turn off, Once timery a Weekly rutiny.
+    setInterval(() => this.tick(), 2000);
+  }
+
+  private async tick(): Promise<void> {
+    if (this.ticking || this.saunas().length === 0) return;
+    this.ticking = true;
+    try {
+      await this.refreshTemperatures();
+      await this.runAutoOff();
+      await this.runDueCommands();
+      await this.runSchedules();
+    } catch (e) {
+      console.error('Sauna tick failed.', e);
+    } finally {
+      this.ticking = false;
+    }
   }
 
   /** Převezme z repository jen currentTemp – ostatní stav spravuje aplikace sama. */
   private async refreshTemperatures(): Promise<void> {
-    if (this.saunas().length === 0) return;
     const temps = new Map((await this.repo.getAll()).map((s) => [s.id, s.currentTemp]));
     this.saunas.update((list) =>
       list.map((s) =>
@@ -65,16 +76,47 @@ export class SaunaService {
     return Date.parse(sauna.turnedOnAt) + sauna.autoOffMinutes * 60_000;
   }
 
-  private checkAutoOff(): void {
+  /** Vypne sauny, kterým vypršel auto turn off (i ty, kterým vypršel, když aplikace neběžela). */
+  private async runAutoOff(): Promise<void> {
     const now = Date.now();
     for (const sauna of this.saunas()) {
       const offAt = this.autoOffAt(sauna);
-      if (offAt === null || offAt > now || this.autoOffInProgress.has(sauna.id)) continue;
+      if (offAt !== null && offAt <= now) {
+        await this.updateControls(sauna.id, { power: 'off' });
+      }
+    }
+  }
 
-      this.autoOffInProgress.add(sauna.id);
-      this.updateControls(sauna.id, { power: 'off' })
-        .catch((e) => console.error('Auto turn off failed.', e))
-        .finally(() => this.autoOffInProgress.delete(sauna.id));
+  /** Provede Once timery, jejichž čas nastal, a smaže je. */
+  private async runDueCommands(): Promise<void> {
+    const now = Date.now();
+    const due = (await this.commandRepo.getAll()).filter((c) => Date.parse(c.executeAt) <= now);
+    for (const command of due) {
+      // Nejdřív smazat – i příkaz smazané sauny, ať se nezkouší pořád dokola.
+      await this.commandRepo.delete(command.id);
+      if (this.saunas().some((s) => s.id === command.saunaId)) {
+        await this.updateControls(command.saunaId, {
+          power: command.action === 'turnOn' ? 'on' : 'off',
+        });
+      }
+    }
+  }
+
+  /** Zapne sauny, jejichž Weekly rutina má dnes a právě teď (HH:MM) naplánované zapnutí. */
+  private async runSchedules(): Promise<void> {
+    const now = new Date();
+    const time = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    const minuteKey = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${time}`;
+
+    for (const schedule of this.schedules()) {
+      if (schedule.time !== time || !schedule.days.includes(now.getDay())) continue;
+      const key = `${schedule.id}@${minuteKey}`;
+      if (this.firedSchedules.has(key)) continue;
+
+      this.firedSchedules.add(key);
+      if (this.saunas().some((s) => s.id === schedule.saunaId)) {
+        await this.updateControls(schedule.saunaId, { power: 'on' });
+      }
     }
   }
 
@@ -205,6 +247,10 @@ export class SaunaService {
     if (!this.canDelete()) throw new Error('At least one sauna must exist.');
 
     await this.repo.delete(id);
+    // Rutiny smazané sauny už nemají smysl.
+    for (const schedule of this.schedules().filter((s) => s.saunaId === id)) {
+      await this.removeSchedule(schedule.id);
+    }
     const rest = this.saunas().filter((s) => s.id !== id);
     this.saunas.set(rest);
     if (this.selectedId() === id) await this.select(rest[0].id);
@@ -252,4 +298,8 @@ export class SaunaService {
     if (this.exists(trimmed, exceptId)) throw new Error('A sauna with this name already exists.');
     return trimmed;
   }
+}
+
+function pad(n: number): string {
+  return String(n).padStart(2, '0');
 }

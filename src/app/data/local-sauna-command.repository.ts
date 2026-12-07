@@ -10,14 +10,24 @@ const COMMANDS_KEY = 'sauna_commands';
 export class LocalSaunaCommandRepository extends SaunaCommandRepository {
   private readonly storage = inject(DataStorage);
 
+  async getAll(): Promise<SaunaCommand[]> {
+    return (await this.storage.get<SaunaCommand[]>(COMMANDS_KEY)) ?? [];
+  }
+
   async create(data: NewSaunaCommand): Promise<SaunaCommand> {
     const command: SaunaCommand = {
       id: crypto.randomUUID(),
       createdAt: new Date().toISOString(),
       ...data,
     };
-    const all = (await this.storage.get<SaunaCommand[]>(COMMANDS_KEY)) ?? [];
-    await this.storage.set(COMMANDS_KEY, [...all, command]);
+    await this.storage.set(COMMANDS_KEY, [...(await this.getAll()), command]);
     return command;
+  }
+
+  async delete(id: string): Promise<void> {
+    await this.storage.set(
+      COMMANDS_KEY,
+      (await this.getAll()).filter((c) => c.id !== id),
+    );
   }
 }

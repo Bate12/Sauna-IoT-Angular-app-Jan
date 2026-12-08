@@ -1,0 +1,34 @@
+.auth-wrap {
+  max-width: 440px;
+  margin: 0 auto;
+  padding-top: 24px;
+}
+
+.auth-hero {
+  text-align: center;
+  margin-bottom: 24px;
+
+  ion-icon {
+    font-size: 56px;
+  }
+
+  h1 {
+    margin: 8px 0 4px;
+    font-size: 26px;
+    font-weight: 700;
+  }
+
+  p {
+    margin: 0;
+    color: var(--ion-color-medium);
+  }
+}
+
+.auth-segment {
+  margin-bottom: 16px;
+}
+
+.auth-error {
+  padding-inline: 16px;
+  font-size: 14px;
+}

@@ -1,16 +1,12 @@
-// This file can be replaced during build by using the `fileReplacements` array.
-// `ng build` replaces `environment.ts` with `environment.prod.ts`.
-// The list of file replacements can be found in `angular.json`.
-
 export const environment = {
   production: false,
+  firebase: {
+    apiKey: "AIzaSyDA8UHu8LAhbbtVctpke2cGZH0zjAl52lU",
+    authDomain: "sauna-iot-cdfb0.firebaseapp.com",
+    projectId: "sauna-iot-cdfb0",
+    storageBucket: "sauna-iot-cdfb0.firebasestorage.app",
+    messagingSenderId: "548895720012",
+    appId: "1:548895720012:web:6108dafb79674addc72ae9",
+    measurementId: "G-G6P3P51BZW"
+  },
 };
-
-/*
- * For easier debugging in development mode, you can import the following file
- * to ignore zone related error stack frames such as `zone.run`, `zoneDelegate.invokeTask`.
- *
- * This import should be commented out in production mode because it will have a negative impact
- * on performance if an error is thrown.
- */
-// import 'zone.js/plugins/zone-error';  // Included with Angular CLI.

@@ -24,6 +24,7 @@ import {
   swapHorizontalOutline,
   thermometerOutline,
   timeOutline,
+  timerOutline,
   trashOutline,
 } from 'ionicons/icons';
 import { HistoryEventType, SaunaHistoryRecord } from '../data/sauna.model';
@@ -80,12 +81,19 @@ export class HistoriePage {
       thermometerOutline,
       swapHorizontalOutline,
       timeOutline,
+      timerOutline,
     });
   }
 
   onFilterChange(event: SegmentCustomEvent): void {
     const value = event.detail.value;
-    if (value === 'all' || value === 'power' || value === 'temperature' || value === 'unit') {
+    if (
+      value === 'all' ||
+      value === 'power' ||
+      value === 'temperature' ||
+      value === 'unit' ||
+      value === 'schedule'
+    ) {
       this.filter.set(value);
     }
   }
@@ -98,6 +106,8 @@ export class HistoriePage {
         return 'thermometer-outline';
       case 'unit':
         return 'swap-horizontal-outline';
+      case 'schedule':
+        return 'timer-outline';
     }
   }
 

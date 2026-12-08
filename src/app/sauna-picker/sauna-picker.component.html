@@ -3,10 +3,10 @@
   type="button"
   class="sauna-trigger"
   aria-haspopup="dialog"
-  [attr.aria-label]="'Selected sauna: ' + (saunaService.selected()?.name ?? '') + '. Change sauna'"
+  [attr.aria-label]="'Selected sauna: ' + (saunaService.selected()?.name ?? 'None') + '. Change sauna'"
   (click)="openSheet()"
 >
-  <span class="sauna-trigger__name">{{ saunaService.selected()?.name ?? 'Loading…' }}</span>
+  <span class="sauna-trigger__name">{{ saunaService.selected()?.name ?? 'Add sauna' }}</span>
   <ion-icon name="chevron-down" aria-hidden="true"></ion-icon>
 </button>
 
@@ -38,7 +38,9 @@
                 aria-hidden="true"
                 [class.is-hidden]="sauna.id !== saunaService.selectedId()"
               ></ion-icon>
-              <span class="sauna-option__name">{{ sauna.name }}</span>
+              <span class="sauna-option__name">
+                {{ sauna.name }} ({{ sauna.maxTemp ?? 65 }} °C)
+              </span>
             </button>
             <ion-button
               slot="end"
@@ -47,6 +49,15 @@
               (click)="openEdit(sauna)"
             >
               <ion-icon slot="icon-only" name="create-outline"></ion-icon>
+            </ion-button>
+            <ion-button
+              slot="end"
+              fill="clear"
+              color="danger"
+              [attr.aria-label]="'Delete ' + sauna.name"
+              (click)="confirmDelete(sauna, $event)"
+            >
+              <ion-icon slot="icon-only" name="trash-outline"></ion-icon>
             </ion-button>
           </ion-item>
         }
@@ -88,6 +99,23 @@
               [class.ion-touched]="isDuplicate"
             ></ion-input>
           </ion-item>
+
+          <ion-item>
+            <ion-label position="stacked">
+              Max temperature: <strong>{{ maxTemp }} °C</strong>
+            </ion-label>
+            <ion-range
+              name="maxTemp"
+              [min]="40"
+              [max]="110"
+              [step]="5"
+              [pin]="true"
+              [(ngModel)]="maxTemp"
+            >
+              <ion-label slot="start">40 °C</ion-label>
+              <ion-label slot="end">110 °C</ion-label>
+            </ion-range>
+          </ion-item>
         </ion-list>
 
         @if (formError()) {
@@ -106,15 +134,12 @@
             fill="outline"
             color="danger"
             class="ion-margin-top"
-            [disabled]="!saunaService.canDelete() || saving()"
+            [disabled]="saving()"
             (click)="confirmDelete()"
           >
             <ion-icon slot="start" name="trash-outline"></ion-icon>
             Delete sauna
           </ion-button>
-          @if (!saunaService.canDelete()) {
-            <ion-note class="delete-hint">At least one sauna must exist.</ion-note>
-          }
         }
       </form>
     </ion-content>

@@ -13,22 +13,20 @@ import {
   IonList,
   IonListHeader,
   IonModal,
-  IonNote,
+  IonRange,
   IonText,
   IonTitle,
-  IonToolbar,
-} from '@ionic/angular';
+  IonToolbar, IonNote } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { add, checkmark, chevronDown, createOutline, trashOutline } from 'ionicons/icons';
 import { Sauna } from '../data/sauna.model';
 import { SaunaService } from '../services/sauna.service';
 
-/** Výběr sauny v headeru: název sauny → bottom sheet se seznamem, přidáním a úpravou. */
 @Component({
   selector: 'app-sauna-picker',
   templateUrl: 'sauna-picker.component.html',
   styleUrls: ['sauna-picker.component.scss'],
-  imports: [
+  imports: [IonNote, 
     FormsModule,
     IonButton,
     IonButtons,
@@ -41,7 +39,7 @@ import { SaunaService } from '../services/sauna.service';
     IonList,
     IonListHeader,
     IonModal,
-    IonNote,
+    IonRange,
     IonText,
     IonTitle,
     IonToolbar,
@@ -51,15 +49,14 @@ export class SaunaPickerComponent {
   readonly saunaService = inject(SaunaService);
   private readonly alertCtrl = inject(AlertController);
 
-  /** Bottom sheet se seznamem saun. */
   readonly isSheetOpen = signal(false);
-
-  /** Formulář: editing = null → přidání nové sauny, jinak úprava této sauny. */
   readonly isFormOpen = signal(false);
   readonly editing = signal<Sauna | null>(null);
   readonly saving = signal(false);
   readonly formError = signal<string | null>(null);
+
   name = '';
+  maxTemp = 65;
 
   constructor() {
     addIcons({ add, checkmark, chevronDown, createOutline, trashOutline });
@@ -71,8 +68,12 @@ export class SaunaPickerComponent {
 
   get canSave(): boolean {
     const trimmed = this.name.trim();
-    const unchanged = trimmed === this.editing()?.name;
-    return !!trimmed && !unchanged && !this.isDuplicate && !this.saving();
+    const editing = this.editing();
+    if (!trimmed || this.isDuplicate || this.saving()) return false;
+    if (!editing) return true;
+
+    const currentMax = editing.maxTemp ?? 65;
+    return trimmed !== editing.name || this.maxTemp !== currentMax;
   }
 
   openSheet(): void {
@@ -100,13 +101,16 @@ export class SaunaPickerComponent {
     if (!this.canSave) return;
     const editing = this.editing();
     await this.run(() =>
-      editing ? this.saunaService.rename(editing.id, this.name) : this.saunaService.add(this.name),
+      editing
+        ? this.saunaService.updateSauna(editing.id, this.name, this.maxTemp)
+        : this.saunaService.add(this.name, this.maxTemp),
     );
   }
 
-  async confirmDelete(): Promise<void> {
-    const sauna = this.editing();
-    if (!sauna || !this.saunaService.canDelete()) return;
+  async confirmDelete(target?: Sauna, event?: Event): Promise<void> {
+    event?.stopPropagation();
+    const sauna = target ?? this.editing();
+    if (!sauna) return;
 
     const alert = await this.alertCtrl.create({
       header: 'Delete sauna?',
@@ -117,7 +121,7 @@ export class SaunaPickerComponent {
           text: 'Delete',
           role: 'destructive',
           handler: () => {
-            this.run(() => this.saunaService.remove(sauna.id));
+            void this.run(() => this.saunaService.remove(sauna.id));
           },
         },
       ],
@@ -128,13 +132,12 @@ export class SaunaPickerComponent {
   private openForm(sauna: Sauna | null): void {
     this.editing.set(sauna);
     this.name = sauna?.name ?? '';
+    this.maxTemp = sauna?.maxTemp ?? 65;
     this.formError.set(null);
-    // Sheet zavřeme, aby se nepřekrývaly dva modaly.
     this.isSheetOpen.set(false);
     this.isFormOpen.set(true);
   }
 
-  /** Spustí akci formuláře; při úspěchu formulář zavře, při chybě zobrazí hlášku. */
   private async run(action: () => Promise<unknown>): Promise<void> {
     this.saving.set(true);
     this.formError.set(null);

@@ -35,6 +35,9 @@
       <ion-segment-button value="temperature">
         <ion-label>Temp</ion-label>
       </ion-segment-button>
+      <ion-segment-button value="schedule">
+        <ion-label>Timer</ion-label>
+      </ion-segment-button>
     </ion-segment>
 
     @if (filteredRecords().length > 0) {
@@ -53,6 +56,11 @@
               <p class="record-time">
                 <ion-icon name="time-outline" aria-hidden="true"></ion-icon>
                 <span>{{ record.timestamp | date: 'dd/MM/yyyy HH:mm:ss' }}</span>
+                @if (record.triggerDetail) {
+                  <ion-badge [color]="record.trigger === 'timer' ? 'tertiary' : 'secondary'">
+                    {{ record.triggerDetail }}
+                  </ion-badge>
+                }
               </p>
             </ion-label>
 

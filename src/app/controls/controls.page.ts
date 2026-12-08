@@ -129,12 +129,14 @@ export class ControlsPage {
   // --- Teplota (slider + jednotka) ---
   readonly tempUnit = computed<TempUnit>(() => this.sauna()?.tempUnit ?? 'c');
 
+  readonly maxTempC = computed(() => this.sauna()?.maxTemp ?? DEFAULT_MAX_C);
+
   readonly minTemp = computed(() =>
     this.tempUnit() === 'c' ? DEFAULT_MIN_C : this.celsiusToFahrenheit(DEFAULT_MIN_C),
   );
 
   readonly maxTemp = computed(() =>
-    this.tempUnit() === 'c' ? DEFAULT_MAX_C : this.celsiusToFahrenheit(DEFAULT_MAX_C),
+    this.tempUnit() === 'c' ? this.maxTempC() : this.celsiusToFahrenheit(this.maxTempC()),
   );
 
   /** Skutečná teplota v aktuální jednotce; null, když ji zatím neznáme. */
@@ -250,7 +252,7 @@ export class ControlsPage {
         : this.fahrenheitToCelsius(this.tempValue());
 
     const min = nextUnit === 'c' ? DEFAULT_MIN_C : this.celsiusToFahrenheit(DEFAULT_MIN_C);
-    const max = nextUnit === 'c' ? DEFAULT_MAX_C : this.celsiusToFahrenheit(DEFAULT_MAX_C);
+    const max = nextUnit === 'c' ? this.maxTempC() : this.celsiusToFahrenheit(this.maxTempC());
     const clamped = Math.min(max, Math.max(min, Math.round(converted)));
 
     await this.saunaService.updateControls(sauna.id, {

@@ -1,11 +1,7 @@
-/*
- * Model odpovídá JSONu budoucího API:
- * - id je string UUID (na backendu Guid)
- * - datum je ISO string (JSON.parse ani API nevrací objekty Date)
- */
 export type PowerState = 'on' | 'off';
 export type TempUnit = 'c' | 'f';
-export type HistoryEventType = 'power' | 'temperature' | 'unit';
+export type HistoryEventType = 'power' | 'temperature' | 'unit' | 'schedule';
+export type HistoryTrigger = 'manual' | 'timer';
 
 export interface SaunaHistoryRecord {
   id: string;
@@ -15,6 +11,10 @@ export interface SaunaHistoryRecord {
   power: PowerState;
   targetTemp: number;
   tempUnit: TempUnit;
+  /** Zda akci vyvolal uživatel ručně nebo časovač. */
+  trigger?: HistoryTrigger;
+  /** Upřesnění timeru (např. Once timer / Weekly routine / Auto turn off). */
+  triggerDetail?: string;
 }
 
 export interface Sauna {
@@ -22,16 +22,15 @@ export interface Sauna {
   name: string;
   createdAt: string;
   power?: PowerState;
-  /** Kdy byla sauna zapnuta (ISO string); null / chybí, když je vypnutá. Z toho se počítá timer. */
   turnedOnAt?: string | null;
   tempUnit?: TempUnit;
   targetTemp?: number;
-  /** Po kolika minutách od zapnutí se sauna sama vypne; null / chybí = nevypíná se. */
+  /** Maximální nastavitelná teplota sauny ve °C (výchozí 65 °C). */
+  maxTemp?: number;
   autoOffMinutes?: number | null;
-  /** Skutečná teplota v sauně ve °C (z čidla / backendu); chybí, dokud ji nikdo nenahlásí. */
   currentTemp?: number;
   history?: SaunaHistoryRecord[];
 }
 
 /** Data pro vytvoření sauny – zbytek (id, datum, stav) doplní repository. */
-export type NewSauna = Pick<Sauna, 'name'>;
+export type NewSauna = Pick<Sauna, 'name'> & Partial<Pick<Sauna, 'maxTemp'>>;

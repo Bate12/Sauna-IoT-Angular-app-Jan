@@ -3,47 +3,56 @@ Final project for school project making a mobile app using Angular, TS/JS, Ionic
 
 # Sauna IoT – Aplikace pro ovládání saunového systému
 
-Mobilní, webová a hybridní aplikace vytvořená ve frameworku **Ionic Angular** (TypeScript / JavaScript) s využitím **Ionic Capacitor**. Slouží ke vzdálenému ovládání, plánování a monitorování saun v reálném čase prostřednictvím REST API a vzdáleného cloudového serveru.
+Mobilní, webová a hybridní aplikace vytvořená ve frameworku **Ionic Angular** (Angular 22, TypeScript, Signals) s využitím **Ionic Capacitor 8** a **Firebase Authentication**. Slouží k ovládání, časovému plánování a sledování provozu více saun s ukládáním dat odděleně pro každého přihlášeného uživatele.
 
 ## Hlavní funkce
 
-* **Správa více saun a dynamický teplotní rozsah:** Možnost přidat a spravovat více saun s vlastním názvem a typem. Podle typu sauny se automaticky nastaví povolený rozsah teplot (např. *Infra sauna* max. $65^\circ\text{C}$, *Finská sauna* až $90^\circ\text{C}$, *Pára*).
-* **Ochrana proti chybným vstupům:** Aplikace i server striktně validují zadané hodnoty – uživatel nemůže nastavit nesmyslnou nebo nebezpečnou teplotu (např. $200^\circ\text{C}$).
-* **Výběr teplotních jednotek:** Přepínání mezi stupni Celsia ($^\circ\text{C}$) a Fahrenheita ($^\circ\text{F}$).
-* **Časové plánování provozu:**
-  * *Relativní odpočet:* např. `"Zapni saunu za 1,5 hodiny"`
-  * *Přesný čas:* např. `"Zapni saunu v 15:15"`
-* **Obousměrná REST API komunikace:** Odesílání příkazů na server a načítání reálných dat přímo ze sauny (aktuální teplota, stav topení, čas spuštění).
+- **Registrace a přihlášení přes Firebase:**
+  - Vytvoření účtu a přihlášení pomocí e-mailu a hesla (`Firebase Authentication`).
+  - Ochrana stránek pomocí routovacích guardů (`authGuard`, `guestGuard`) a oddělení uložených saun, rozvrhů a historie podle `uid` přihlášeného uživatele.
+- **Správa více saun a nastavitelné teplotní maximum:**
+  - Přepínání mezi saunami přes výběrový panel v horní liště.
+  - Vytvoření nové sauny s vlastním názvem (včetně kontroly duplicit) a **nastavitelným teplotním maximem** v rozsahu $40\text{–}110\,^\circ\text{C}$ (výchozí $65\,^\circ\text{C}$).
+  - Možnost upravit název i teplotní limit existující sauny nebo saunu **trvale smazat** (včetně jejích naplánovaných časovačů a rutin).
+- **Ovládání teploty a jednotek:**
+  - Zapnutí a vypnutí sauny s živým odpočtem doby běhu (`HH:MM:SS`).
+  - Sledování skutečné teploty v sauně (`Actual temperature` – včetně simulace ohřevu a chladnutí v lokální datové vrstvě) a nastavení cílové teploty posuvníkem omezeným maximem dané sauny.
+  - Přepínání jednotek mezi stupni Celsia ($^\circ\text{C}$) a Fahrenheita ($^\circ\text{F}$) s automatickým přepočtem.
+- **Časové plánování a automatizace:**
+  - **Once timer (jednorázový časovač):** Otočný kruhový volič pro naplánování zapnutí nebo vypnutí sauny za zvolený počet minut (až 12 hodin).
+  - **Weekly scheduler (týdenní rutiny):** Výběr dnů v týdnu a přesného času pro pravidelné automatické zapínání sauny s možností kdykoliv rutinu zastavit.
+  - **Auto turn off:** Automatické vypnutí sauny po uplynutí nastavené doby od zapnutí.
+- **Historie provozu a filtrování:**
+  - Automatické zaznamenávání manuálních akcí i událostí z časovačů (nastavení timeru/plánovače i samotné automatické zapnutí a vypnutí sauny).
+  - Filtrování záznamů podle kategorií (**All**, **Power**, **Temp**, **Timer**) a možnost promazání historie.
 
-## Struktura aplikace (3 Taby)
+## Struktura aplikace
 
-V pravém horním rohu každé obrazovky se nachází tlačítko **Přihlásit / Registrovat** (pro nepřihlášené) nebo **Odhlásit** (pro přihlášené uživatele).
+Aplikace využívá samostatnou přihlašovací obrazovku (`/login`) a hlavní navigaci rozdělenou do **3 záložek (Tabs)**:
 
-1. **Úvod:** Přehled všech připojených saun se stavem v reálném čase (zelená/červená ikona **ON / OFF**), počtem záznamů a možností přidat novou saunu včetně konfigurace jejího teplotního limitu.
-2. **Sauna:** Hlavní ovládací panel vybrané sauny (zapnutí/vypnutí), teplotní slider omezený bezpečným rozsahem daného typu sauny, plánovač zapnutí, **teplotní graf** a živé **systémové logy**:
-   ```text
-   [INFO] 23/11/2026 > System is live
-   ```
-3. **Informace:** Informace o výrobě, autorech, datu vydání, globální nastavení aplikace a správa uživatelského účtu.
+1. **Controls (`/tabs/controls`):** Hlavní ovládací panel vybrané sauny – výběr/správa saun v hlavičce, tlačítko **ON / OFF** se stopkami běhu, nastavení časovače (*Once* / *Weekly*), ukazatel aktuální teploty, slider cílové teploty ($^\circ\text{C}$ / $^\circ\text{F}$) a nastavení *Auto turn off*.
+2. **History (`/tabs/history`):** Chronologický přehled událostí vybrané sauny s časovým razítkem, stavem (ON/OFF, cílová teplota), štítky časovačů a filtrem podle typu události.
+3. **Info (`/tabs/info`):** Správa přihlášeného účtu (zobrazení e-mailu uživatele a tlačítko **Log out**), popis fungování aplikace, přehled statistik a kontaktní údaje.
 
-## Bezpečnost a ukládání dat
+## Architektura, bezpečnost a ukládání dat
 
-* **Autorizace vlastnictví:** Uživatel může ovládat a měnit teplotu pouze u saun, které patří k jeho účtu.
-* **Hashování uživatelských dat:** Citlivé údaje (jméno, e-mail, heslo) jsou na vzdáleném serveru uloženy výhradně jako **hashe**. Aplikace, administrátor ani vývojář neznají přihlašovací údaje v čitelné podobě – k udržení relace slouží pouze hashe a přístupové tokeny.
-* **Dvoustupňová validace:** Kontrola požadavků probíhá na straně uživatele i na straně serveru.
-* **Lokální úložiště:** Pro zachování přihlášení a ukládání tokenů využívá aplikace nativní **Ionic Capacitor** (Storage / Preferences).
+- **Firebase Authentication:** O bezpečnou registraci, ověřování přihlašovacích údajů a správu uživatelské relace se stará Firebase SDK.
+- **Oddělená datová vrstva (Repository pattern):** Komponenty pracují přes abstraktní repozitáře (`SaunaRepository`, `SaunaCommandRepository`, `SaunaScheduleRepository`), takže aplikaci lze snadno přepnout z lokálního úložiště na vzdálené REST API.
+- **Lokální úložiště vázané na uživatele:** Data jsou ukládána přes nativní **Capacitor Preferences** (`@capacitor/preferences`) pod klíči oddělenými podle `uid` přihlášeného uživatele.
+- **Validace vstupů:** Aplikace kontroluje duplicitní názvy saun, rozsah povolených teplot ($40\text{–}110\,^\circ\text{C}$) i platnost časových plánů.
 
 ## Jak projekt spustit na svém zařízení
 
 ### Požadavky
-* Nainstalovaný **Node.js** (doporučena verze LTS) a **npm**
-* **Ionic CLI** (lze nainstalovat příkazem `npm install -g @ionic/cli`)
+- Nainstalovaný **Node.js** (doporučena verze LTS) a **npm**
+- **Ionic CLI** (volitelně, lze nainstalovat příkazem `npm install -g @ionic/cli`)
+- Vlastní projekt ve **Firebase Console** se zapnutou metodou přihlášení **Email/Password** (*Authentication → Sign-in method*)
 
 ### Postup spuštění
 
 1. **Naklonujte repozitář z GitHubu:**
    ```bash
-   git clone https://github.com/Bate12/Sauna-IoT-Angular-app-Jan.git
+   git clone [https://github.com/Bate12/Sauna-IoT-Angular-app-Jan.git](https://github.com/Bate12/Sauna-IoT-Angular-app-Jan.git)
    cd Sauna-IoT-Angular-app-Jan
    ```
 
@@ -52,15 +61,31 @@ V pravém horním rohu každé obrazovky se nachází tlačítko **Přihlásit /
    npm install
    ```
 
-3. **Spusťte aplikaci v prohlížeči (vývojový režim):**
-   ```bash
-   ionic serve
+3. **Nastavte konfiguraci Firebase:**
+   V souboru `src/environments/environment.ts` (a případně `environment.prod.ts`) doplňte údaje ze svého Firebase projektu:
+   ```typescript
+   export const environment = {
+     production: false,
+     firebase: {
+       apiKey: 'YOUR_API_KEY',
+       authDomain: 'YOUR_PROJECT.firebaseapp.com',
+       projectId: 'YOUR_PROJECT',
+       storageBucket: 'YOUR_PROJECT.firebasestorage.app',
+       messagingSenderId: 'YOUR_SENDER_ID',
+       appId: 'YOUR_APP_ID',
+     },
+   };
    ```
-   Aplikace se automaticky otevře na adrese `http://localhost:8100`.
 
-4. *(Volitelné)* **Spuštění na mobilním zařízení přes Ionic Capacitor:**
+4. **Spusťte aplikaci v prohlížeči (vývojový režim):**
    ```bash
-   ionic build
+   npm start
+   ```
+   *(nebo `ionic serve`)* – aplikace se otevře na adrese `http://localhost:4200` (resp. `http://localhost:8100`).
+
+5. *(Volitelné)* **Spuštění na mobilním zařízení přes Ionic Capacitor:**
+   ```bash
+   npm run build
    npx cap sync
-   npx cap open android   # nebo npx cap open ios
+   npx cap open android
    ```
